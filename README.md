@@ -1,64 +1,99 @@
 # Movement Shooter
-Movement Shooter made as a project for my Mastered Bootcamp. This game is a 1st-person shooter with a major emphasis on movement mechanics such as crouch sliding, wall-running and gravity manipulation (Gravity is being 'dropped').
-Please bear in mind that this project is very early in development so many things listed below may not be implemented yet.
+A short first-person shooter about momentum. You're a super-guard who wakes up on a space station overrun by aliens. Clear it room by room with wall running, crouch sliding and a pair of space guns, then beat the alien leader on the bridge.
 
-## Instructions 
-To open downloaded project in editor (bear in mind external assets (Art etc) are not being pushed as it would violate EULA)
-1. Unzip project if downloaded as ZIP
-2. Open Unity projects tab
-3. Click Open
-4. Navigate to project root folder
-5. Click Open
+The game is a complete **greybox** build: a normal Unity scene made of primitives, prefabs and greybox materials, so the project opens and plays without any paid art packs.
 
-## External Assets
-For external assets please make a folder named "External" in the Asset folder and follow the below instructions. I will not be providing these assets as these are all paid and are subject to their own EULA's.
-These assets are required for this project to work as is (some pieces may work without). Please view the asset list to see all that's required.
-
-### Getting project to work with Synty Sci-Fi Space
-1. Follow the above instructions.
-2. Create a folder named "Synty" within the "External" folder.
-3. Import the Synty Sci-Fi Space Pack
-4. Move the folder created into the Synty Folder
-5. Follow the Synty video tutorial to upgrade to URP (This project is using the HDRP, the steps are similar just click the HDRP instead of URP options). [^1]
-
-### Importing Behavior Designer Plug-in
-1. Import the asset into the project
-2. Move into the "External" folder within assets.
-
-There will be a build version in many weeks time.
+## Running it
+1. Open the project folder with **Unity 6000.7 LTS** (or newer) in Unity Hub.
+2. Open `Assets/Scenes/Game.unity` and press Play. It is the only scene, and it is already in the build settings.
 
 ## Controls
-- WASD - Character Movement
-- Spacebar - Jump
-- E - Interact
-- Mouse - Aim
-- LMB - Shoot
-- P/Esc - Open Pause Menu
+| Action | Keyboard / Mouse | Gamepad |
+| --- | --- | --- |
+| Move | WASD / arrows | Left stick |
+| Look | Mouse | Right stick |
+| Jump / wall jump | Space | A |
+| Sprint (toggle, stops when you stop) | Left Shift | L3 |
+| Crouch / slide (while running) | Left Ctrl / C | B |
+| Fire | LMB | RT |
+| Zoom (sniper) | RMB | LT |
+| Switch weapon | Tab / Q / 1 / 2 / scroll | Y |
+| Throw gun (instant reload on hit) | F / MMB | LB |
+| Interact | E | X |
+| Pause | Esc / P | Start |
+
+## The game
+The station is linear, as in the design doc:
+
+1. **Cryo Bay (tutorial).** Open your pod, jump, slide under a bulkhead, then shoot the damaged door panel. A corridor with a missing floor teaches wall running.
+2. **Crew Quarters.** First encounter: two waves of melee aliens.
+3. **Maintenance Shaft.** Easy puzzle: platform and wall run across a pit to reach the door switch.
+4. **Hangar.** Hard encounter: gunner aliens on catwalks plus melee aliens, with explosive barrels.
+5. **Reactor.** Hard puzzle in low gravity: moving platforms lead up to one relay. The second relay is hidden at the bottom of the reactor core and has to be spotted and shot from above.
+6. **Bridge.** Boss fight. The alien leader is shielded while its minions live, the minions keep respawning through portals, and its railgun has a slow-tracking laser telegraph.
+7. **Command.** Use the dashboard to win. Your time, kills and deaths are shown, and your best time is saved locally.
+
+Mechanics:
+- **Momentum.** Speed carries through the air and bleeds off slowly on the ground. Moving fast reduces the damage you take by up to 40%, speeds up ammo regeneration and widens the FOV.
+- **Wall running.** Titanfall-style, on any wall. You can't zoom while wall running or sliding.
+- **Weapons.** An automatic plasma rifle whose orbs bounce off walls, and a hitscan rail sniper. There is no reload key: ammo regenerates when you stop firing, and throwing your gun into an alien refills everything at once.
+- **Pickups.** Health, infinite ammo and invincibility. Enemies drop them sometimes; minions in the boss room drop them more often.
+- **Checkpoints.** One sits before each room. Falling into a pit costs 2 HP and sends you back to the last checkpoint.
+- **Options.** Sensitivity, FOV, volume, difficulty (scales the damage you take), invert Y and fullscreen. Options are saved.
+
+### Changes from the design doc
+- Player-controlled gravity direction was dropped, as already planned. Low-gravity zones are in (see the Reactor).
+- Rifle orbs don't hurt the player.
+- There is no minimap. The HUD shows health, ammo, crosshair, a momentum meter, the objective, a boss bar and a low-health vignette. The health and ammo panels fade back when you're out of combat.
+- The PlayFab cloud leaderboard was removed. A local best time replaces it.
+
+## Project layout
+```
+Assets/Scenes/Game.unity       the game: level, player, UI, cameras, lights (everything is in the scene)
+Assets/Scenes/Game/            baked NavMesh for the Station
+Assets/Prefabs/                Player, enemies, portal, pickups, door, switch, barrel, projectile/FX
+Assets/Materials/Greybox/      one material per greybox colour (copies of M_Greybox, HDRP/Lit)
+Assets/Audio/Sfx/              placeholder sound effects (WAV)
+Assets/Input/GameControls      input actions (Gameplay map) - rebind keys here
+Assets/Scripts/Core            game flow, settings, input access, audio, spawnable-prefab list, FX
+Assets/Scripts/Player          movement, look, health/interaction, weapons, gun throw
+Assets/Scripts/Enemies         melee / gun / boss AI (NavMesh), portals
+Assets/Scripts/Level           station, rooms, doors, switches, targets, pickups, checkpoints, volumes
+Assets/Scripts/UI              HUD, menus, menu camera fly-through
+```
+
+### Scene structure
+- **Game**: `GameManager` (flow; references the station, player, menus and menu camera), `GameAssets` (prefabs spawned at runtime: enemies, portal, drops, projectiles, FX) and `Sfx` (clips + 24 audio voices).
+- **Station**: one child per room, in play order along +Z. The `Station` component lists the rooms, checkpoints, player spawn and the menu fly-through shots, and carries the `NavMeshSurface`.
+  - Each room has a `Room` / `CombatRoom` / `PuzzleRoom` / `BossRoom` component. Its `Exit Door` unlocks when it's completed, and a `RoomTrigger` child activates it.
+  - Combat rooms list their waves in the inspector; each spawn is a `Spawns/WaveN_Type` transform you can move (its forward is the facing). Gizmos show them.
+  - Switches and shoot targets have `Unlocks Door`, `Counts Towards` (a puzzle room) and `Hint` fields.
+- **Player**: prefab instance at the spawn.
+- **MenuCamera**, **HUD**, **Menus** (buttons call `Menus.On...` methods) and **EventSystem**.
+
+After moving level geometry, select **Station** and press **Bake** on its `NavMeshSurface`.
+
+### Swapping in real assets
+- Replace the greybox look by editing the materials in `Assets/Materials/Greybox`, or swap meshes on the scene objects and prefabs.
+- The melee alien prefab (`Prefabs/Enemies/MeleeAlien`) uses the Mixamo model and `MeleeEnemy` animator controller; the gun alien and boss are primitives.
+- Sounds are assigned on the `Sfx` component of the **Game** object; the rifle uses `Audio/GunFireSound.wav`.
+- Lights are ordinary HDRP point lights inside each room.
 
 ## Credits
 Code is made purely by me with some inspiration from Tutorials / ChatGPT / Googling solutions to problems.
 
 ### Tools Used
-- Unity 2023.1.4f1
-- JetBrains Rider 2023.1.2
-- VS Code (Editing README and also Secondary IDE)
-- Google Docs (Creating and maintaining the Game Design Document)
+- Unity 6 LTS (originally Unity 2023.1)
+- JetBrains Rider
+- VS Code
+- Google Docs (Game Design Document)
 - Trello (Project Management)
 
-### Tutorials
-- Upgrading Synty assets to URP [^1]
-
 ### Assets
-- Synty Sci-Fi Space Pack [^2]
-- Behavior Designer [^3]
-- PlayFab Editor Extensions [^4]
-- Courier Prime Font [^5]
-- UI Samples [^6]
+- Courier Prime Font [^1]
+- Mixamo (melee alien animations) [^2]
 
+The original version used the Synty Sci-Fi Space Pack, Behavior Designer and PlayFab. None of these are needed any more. The old Synty-based scene is still in the git history (commit `fcfc32d`).
 
-[^1]: Synty Upgrading Asset tutorial https://www.youtube.com/watch?v=KpTK-OraZ-g
-[^2]: Synty Sci-Fi Space Pack https://syntystore.com/en-gb/products/polygon-sci-fi-space-pack
-[^3]: Behavior Designer https://assetstore.unity.com/packages/tools/visual-scripting/behavior-designer-behavior-trees-for-everyone-15277
-[^4]: PlayFab Editor Extension https://learn.microsoft.com/en-us/gaming/playfab/sdks/unity3d/
-[^5]: Google Fonts page for Courier Prime https://fonts.google.com/specimen/Courier+Prime
-[^6]: UI Samples Unity Asset Store Page https://assetstore.unity.com/packages/essentials/ui-samples-25468
+[^1]: Google Fonts page for Courier Prime https://fonts.google.com/specimen/Courier+Prime
+[^2]: Mixamo https://www.mixamo.com

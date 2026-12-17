@@ -1,153 +1,195 @@
-using System;
-using System.Collections;
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
+/// <summary>
+/// Doom-style minimal HUD: health bottom-left, ammo bottom-right, crosshair, momentum meter,
+/// objective + hints, toasts, boss bar, damage / low-health vignette, death overlay.
+/// Health and ammo fade back when you're out of combat and topped up.
+/// </summary>
 public class HUD : MonoBehaviour
 {
-    //Interact & Timer text elements
-    public TMP_Text _interactText;
-    public TMP_Text _timerText;
-    
-    //Ammo UI Components
-    public TMP_Text _ammoText;
-    public Slider _ammoSlider;
-    
-    //HP UI Components
-    public TMP_Text _hpText;
-    public Slider _hpSlider;
-    
-    //UI Functions
-    public Transform _pausePanel;
-    
-    //UI Buttons
-    public Button _ButtonResume;
-    public Button _ButtonRestart;
-    public Button _ButtonQuit;
-    public Button _ButtonPostToLeaderboard;
+    public static HUD Instance { get; private set; }
 
-    // Victory Screen Related
-    [SerializeField] private PlayFABUserSetup _playFabUserSetup;
-    [SerializeField] private Transform _victoryScreen;
-    [SerializeField] private TMP_Text _victoryText;
-    
-    private void Start()
-    {
-        SetupButtonListeners();
-    }
+    [Header("Groups")]
+    public Canvas canvas;
+    public CanvasGroup healthGroup;
+    public CanvasGroup ammoGroup;
+    public RectTransform bossBar;
 
-    private void SetupButtonListeners()
-    {
-        _ButtonResume.onClick.AddListener(ButtonResume);
-        _ButtonRestart.onClick.AddListener(ButtonRestart);
-        _ButtonQuit.onClick.AddListener(ButtonQuit);
-        
-        _ButtonPostToLeaderboard.onClick.AddListener(ButtonPostLeaderboard);
-    }
+    [Header("Text")]
+    public TextMeshProUGUI hpText;
+    public TextMeshProUGUI statusText;
+    public TextMeshProUGUI weaponText;
+    public TextMeshProUGUI ammoText;
+    public TextMeshProUGUI speedText;
+    public TextMeshProUGUI timerText;
+    public TextMeshProUGUI objectiveText;
+    public TextMeshProUGUI hintText;
+    public TextMeshProUGUI toastText;
+    public TextMeshProUGUI interactText;
+    public TextMeshProUGUI bossName;
+    public TextMeshProUGUI deathText;
 
-    public void SetupHUD(int maxHP, int maxAmmo)
+    [Header("Images")]
+    public Image hpFill;
+    public Image ammoFill;
+    public Image speedFill;
+    public Image bossFill;
+    public Image vignette;
+    public Image deathOverlay;
+    public Image[] crosshair;
+    public Image[] hitMarker;
+
+    private float _hintTimer, _toastTimer, _hitTimer, _damageTimer;
+    private BossEnemy _boss;
+    private bool _deathShown;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => Instance = null;
+
+    // ---- static API used by gameplay code (safe to call when no HUD exists) ----------------
+    public static void Hint(string text, float seconds = 6f)
     {
-        //Ammo setup
-        _ammoText.SetText(maxAmmo.ToString());
-        _ammoSlider.maxValue = maxAmmo;
-        _ammoSlider.value = maxAmmo;
-        
-        //HP setup
-        _hpText.SetText(maxHP.ToString());
-        _hpSlider.maxValue = maxHP;
-        _hpSlider.value = maxHP;
-    }
-    public void UpdateInteractText(string newText)
-    {
-        _interactText.SetText(newText);
+        if (!Instance) return;
+        Instance.hintText.text = text;
+        Instance._hintTimer = seconds;
     }
 
-    public void UpdateAmmo(int newAmmo)
+    public static void Toast(string text, float seconds = 2f)
     {
-        _ammoText.SetText(newAmmo.ToString());
-        _ammoSlider.value = newAmmo;
-    }
-    public void UpdateHP(int newHP)
-    {
-        _hpText.SetText(newHP.ToString());
-        _hpSlider.value = newHP;
+        if (!Instance) return;
+        Instance.toastText.text = text;
+        Instance._toastTimer = seconds;
     }
 
-    
-    /// <summary>
-    /// TIMER HAS BEEN REMOVED FROM UI
-    /// </summary>
-    /// <param name="newTime"></param>
-    public void UpdateTimer(float newTime)
+    public static void SetObjective(string text)
     {
-        //_timerText.SetText(newTime.ToString("F0"));
+        if (!Instance) return;
+        Instance.objectiveText.text = string.IsNullOrEmpty(text) ? "" : "> " + text;
     }
 
-    //UI Button Functions
-    public void ButtonResume()
+    public static void HitMarker()
     {
-        Pause();
-    }
-    public void ButtonRestart()
-    {
-        Pause();
-        Restart();
-    }
-    public void ButtonQuit()
-    {
-        Quit();
-    }
-    private void ButtonPostLeaderboard()
-    {
-        _playFabUserSetup.TryToPostScore();
+        if (!Instance) return;
+        Instance._hitTimer = 0.12f;
+        Sfx.UI(Sfx.Hit, 0.35f, 0.15f);
     }
 
-    //Function for pausing / resuming scene
-    public void Pause()
+    public static void DamageFlash(Vector3 direction)
     {
-        if (Time.timeScale == 0)
+        if (!Instance) return;
+        Instance._damageTimer = 0.35f;
+    }
+
+    public static void ShowBoss(BossEnemy boss)
+    {
+        if (!Instance) return;
+        Instance._boss = boss;
+        Instance.bossBar.gameObject.SetActive(boss != null);
+    }
+
+    public static void ShowDeath(bool show)
+    {
+        if (!Instance) return;
+        Instance._deathShown = show;
+    }
+
+    public static void SetVisible(bool visible)
+    {
+        if (!Instance) return;
+        Instance.canvas.enabled = visible;
+    }
+
+    // ---------------------------------------------------------------------------------------
+
+    private void Awake()
+    {
+        Instance = this;
+        hintText.alpha = 0f;
+        toastText.alpha = 0f;
+        objectiveText.text = "";
+        foreach (var img in hitMarker) img.color = Color.clear;
+        bossBar.gameObject.SetActive(false);
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    private void Update()
+    {
+        var gm = GameManager.Instance;
+        if (gm == null || gm.Player == null) return;
+        var p = gm.Player;
+        float dt = Time.unscaledDeltaTime;
+
+        // Health.
+        float hp01 = p.Health / p.maxHealth;
+        hpText.text = Mathf.CeilToInt(p.Health).ToString();
+        hpFill.fillAmount = hp01;
+        hpFill.color = hp01 < 0.35f ? Mats.Hazard : Mats.Unlocked;
+        statusText.text = p.InvincibleTime > 0f ? $"INVINCIBLE {p.InvincibleTime:0.0}" :
+            p.Weapons.InfiniteAmmo ? $"INFINITE AMMO {p.Weapons.InfiniteAmmoTime:0.0}" : "";
+
+        // Ammo.
+        var w = p.Weapons;
+        weaponText.text = w.IsThrown ? "THROWN" : w.CurrentDef.name;
+        ammoText.text = w.InfiniteAmmo ? "INF" : Mathf.FloorToInt(w.Ammo[w.Current]).ToString();
+        ammoFill.fillAmount = w.Ammo[w.Current] / w.CurrentDef.maxAmmo;
+        ammoText.color = !w.InfiniteAmmo && w.Ammo[w.Current] < 1f ? Mats.Hazard : UIKit.TextColor;
+
+        // Momentum.
+        float m = p.Movement.Momentum01;
+        speedFill.fillAmount = Mathf.Clamp01(p.Movement.HorizontalSpeed / 17f);
+        speedFill.color = Color.Lerp(UIKit.Dim, Mats.Interact, m);
+        speedText.text = m > 0.05f ? $"MOMENTUM  -{Mathf.RoundToInt(m * 40)}% DMG" : $"{p.Movement.HorizontalSpeed:0} m/s";
+
+        // Fade health/ammo when not needed.
+        bool combat = gm.InCombat;
+        float hpAlpha = combat || hp01 < 0.999f || p.InvincibleTime > 0f ? 1f : 0.35f;
+        float ammoAlpha = combat || w.Ammo[w.Current] < w.CurrentDef.maxAmmo - 0.01f || w.InfiniteAmmo ? 1f : 0.35f;
+        healthGroup.alpha = Mathf.MoveTowards(healthGroup.alpha, hpAlpha, dt * 2f);
+        ammoGroup.alpha = Mathf.MoveTowards(ammoGroup.alpha, ammoAlpha, dt * 2f);
+
+        // Crosshair + hitmarker.
+        bool zoom = w.Zoomed;
+        foreach (var img in crosshair) img.color = new Color(1f, 1f, 1f, zoom ? 0.35f : 0.9f);
+        _hitTimer -= dt;
+        foreach (var img in hitMarker) img.color = _hitTimer > 0f ? new Color(1f, 0.35f, 0.3f, 1f) : Color.clear;
+
+        // Interact.
+        interactText.text = p.Focused != null ? $"[{InteractKey()}] Use {p.Focused.InteractName}" : "";
+
+        timerText.text = UIKit.FormatTime(gm.RunTime);
+
+        // Hint / toast fades.
+        _hintTimer -= dt;
+        hintText.alpha = Mathf.Clamp01(_hintTimer * 2f);
+        _toastTimer -= dt;
+        toastText.alpha = Mathf.Clamp01(_toastTimer * 3f);
+
+        // Vignette: hit flash + pulsing at low health.
+        _damageTimer -= dt;
+        float low = hp01 < 0.35f && !p.Dead ? (0.35f + 0.25f * Mathf.Sin(Time.unscaledTime * 6f)) * (1f - hp01 / 0.35f) : 0f;
+        float flash = Mathf.Clamp01(_damageTimer / 0.35f) * 0.7f;
+        vignette.color = new Color(0.8f, 0f, 0f, Mathf.Max(low, flash));
+
+        // Boss.
+        if (_boss != null)
         {
-            Time.timeScale = 1;
-            Cursor.visible = false;
-            Cursor.lockState = CursorLockMode.Locked;
-            _pausePanel.gameObject.SetActive(false);
+            bossFill.fillAmount = _boss.Health / _boss.maxHealth;
+            bossFill.color = _boss.Shielded ? Mats.Accent : Mats.Hazard;
+            bossName.text = _boss.Shielded ? "ALIEN LEADER  -  SHIELDED: KILL THE MINIONS" : "ALIEN LEADER";
         }
-        else
-        {
-            Time.timeScale = 0;
-            Cursor.visible = true;
-            Cursor.lockState = CursorLockMode.None;
-            _pausePanel.gameObject.SetActive(true);
-        }
-    }
-    
-    // Function called by Player Once GameOver Triggered
-    public void ShowVictoryScreen(int playerTime)
-    {
-        // Pauses Time and unlocks cursor
-        Time.timeScale = 0;
-        Cursor.visible = true;
-        Cursor.lockState = CursorLockMode.None;
-        
-        // Shows victory Screen and sets time text
-        _victoryScreen.gameObject.SetActive(true);
-        _victoryText.SetText("You have beaten the game in {0} seconds.", playerTime);
-        _playFabUserSetup.PlayFabStartUp(playerTime);
+
+        // Death overlay.
+        float target = _deathShown ? 1f : 0f;
+        float a = Mathf.MoveTowards(deathOverlay.color.a / 0.6f, target, dt * 2f);
+        deathOverlay.color = new Color(0.25f, 0f, 0f, a * 0.6f);
+        deathText.color = new Color(1f, 0.3f, 0.25f, a);
     }
 
-    //Restart function, loads currently active scene
-    private void Restart()
-    {
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-    }
-
-    //Outright quits the application
-    //Will be changed to quit to main menu instead eventually
-    private void Quit()
-    {
-        Application.Quit();
-    }
+    private static string InteractKey() => GameInput.UsingGamepad ? "X" : "E";
 }
