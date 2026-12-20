@@ -94,6 +94,13 @@ public class GameManager : MonoBehaviour
         if (Current == State.Playing && Cursor.lockState != CursorLockMode.Locked &&
             GameInput.Fire.WasPressedThisFrame())
             LockCursor(true);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // In a browser, Esc / tabbing away releases the mouse lock without Unity seeing a key press: pause.
+        if (Current == State.Playing && Cursor.lockState != CursorLockMode.Locked &&
+            Time.unscaledTime - _lockRequestedAt > 1f)
+            Pause();
+#endif
     }
 
     // ---- flow ---------------------------------------------------------------------------------
@@ -239,8 +246,11 @@ public class GameManager : MonoBehaviour
         else SceneManager.LoadScene(scene.name);
     }
 
+    private static float _lockRequestedAt;
+
     private static void LockCursor(bool locked)
     {
+        if (locked) _lockRequestedAt = Time.unscaledTime;
         Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
         Cursor.visible = !locked;
     }

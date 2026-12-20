@@ -18,6 +18,8 @@ public class Menus : MonoBehaviour
 
     [Header("Main menu")]
     public TextMeshProUGUI bestTimeText;
+    [Tooltip("Hidden in web builds (a browser tab can't quit).")]
+    public GameObject quitButton;
 
     [Header("Options")]
     public Slider sensitivitySlider;
@@ -42,6 +44,7 @@ public class Menus : MonoBehaviour
     {
         float best = GameSettings.BestTime;
         bestTimeText.text = best > 0f ? $"Best time  {UIKit.FormatTime(best)}" : "";
+        if (quitButton && Application.platform == RuntimePlatform.WebGLPlayer) quitButton.SetActive(false);
         SyncOptions();
         HideAll();
     }
@@ -78,7 +81,7 @@ public class Menus : MonoBehaviour
     {
         Click();
         GameSettings.Fullscreen = !GameSettings.Fullscreen;
-        GameSettings.Apply();
+        Screen.fullScreen = GameSettings.Fullscreen;
         RefreshOptionLabels();
     }
 
@@ -153,6 +156,7 @@ public class Menus : MonoBehaviour
 
     private void SyncOptions()
     {
+        if (Application.platform == RuntimePlatform.WebGLPlayer) GameSettings.Fullscreen = Screen.fullScreen;
         sensitivitySlider.SetValueWithoutNotify(GameSettings.Sensitivity);
         fovSlider.SetValueWithoutNotify(GameSettings.FieldOfView);
         volumeSlider.SetValueWithoutNotify(GameSettings.Volume);

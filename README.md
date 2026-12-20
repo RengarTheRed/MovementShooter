@@ -7,6 +7,15 @@ The game is a complete **greybox** build: a normal Unity scene made of primitive
 1. Open the project folder with **Unity 6000.7 LTS** (or newer) in Unity Hub.
 2. Open `Assets/Scenes/Game.unity` and press Play. It is the only scene, and it is already in the build settings.
 
+The project uses **URP** (Universal Render Pipeline), so it builds for desktop and for the **Web**.
+
+## Web build
+1. **File > Build Profiles**, pick **Web**, press **Switch Platform**, then **Build** into a folder such as `Builds/Web` (`Builds/` is gitignored).
+2. Upload the *contents* of that folder (`index.html`, `Build/`, `TemplateData/`) to your site, e.g. into `/movement-shooter/`, and link to its `index.html`. You can also embed it in another page with an `<iframe src="/movement-shooter/index.html" width="1280" height="720" allow="fullscreen; gamepad">`.
+3. The files are gzip-compressed with a decompression fallback, so they run on any static host with no server configuration. Opening `index.html` straight from disk won't work: browsers need it served over http(s). To test locally, run `python3 -m http.server` in the build folder and open http://localhost:8000.
+
+In the browser: click the game to capture the mouse; **Esc** releases it and pauses. Fullscreen is in **Options**. There is no Quit button on the Web.
+
 ## Controls
 | Action | Keyboard / Mouse | Gamepad |
 | --- | --- | --- |
@@ -52,8 +61,9 @@ Mechanics:
 Assets/Scenes/Game.unity       the game: level, player, UI, cameras, lights (everything is in the scene)
 Assets/Scenes/Game/            baked NavMesh for the Station
 Assets/Prefabs/                Player, enemies, portal, pickups, door, switch, barrel, projectile/FX
-Assets/Materials/Greybox/      one material per greybox colour (copies of M_Greybox, HDRP/Lit)
+Assets/Materials/Greybox/      one material per greybox colour (copies of M_Greybox, URP/Lit)
 Assets/Audio/Sfx/              placeholder sound effects (WAV)
+Assets/Settings/               URP pipeline asset + renderer, post-processing profile (bloom, tonemapping)
 Assets/Input/GameControls      input actions (Gameplay map) - rebind keys here
 Assets/Scripts/Core            game flow, settings, input access, audio, spawnable-prefab list, FX
 Assets/Scripts/Player          movement, look, health/interaction, weapons, gun throw
@@ -69,6 +79,7 @@ Assets/Scripts/UI              HUD, menus, menu camera fly-through
   - Combat rooms list their waves in the inspector; each spawn is a `Spawns/WaveN_Type` transform you can move (its forward is the facing). Gizmos show them.
   - Switches and shoot targets have `Unlocks Door`, `Counts Towards` (a puzzle room) and `Hint` fields.
 - **Player**: prefab instance at the spawn.
+- **PostProcessVolume**: global volume using `Settings/PostProcessProfile` (bloom makes the glow strips read).
 - **MenuCamera**, **HUD**, **Menus** (buttons call `Menus.On...` methods) and **EventSystem**.
 
 After moving level geometry, select **Station** and press **Bake** on its `NavMeshSurface`.
@@ -77,7 +88,7 @@ After moving level geometry, select **Station** and press **Bake** on its `NavMe
 - Replace the greybox look by editing the materials in `Assets/Materials/Greybox`, or swap meshes on the scene objects and prefabs.
 - The melee alien prefab (`Prefabs/Enemies/MeleeAlien`) uses the Mixamo model and `MeleeEnemy` animator controller; the gun alien and boss are primitives.
 - Sounds are assigned on the `Sfx` component of the **Game** object; the rifle uses `Audio/GunFireSound.wav`.
-- Lights are ordinary HDRP point lights inside each room.
+- Lights are ordinary point lights inside each room. The Web uses at most 8 lights per object, so keep rooms to a handful of lights each.
 
 ## Credits
 Code is made purely by me with some inspiration from Tutorials / ChatGPT / Googling solutions to problems.

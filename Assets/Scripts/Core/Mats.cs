@@ -24,9 +24,8 @@ public static class Mats
     public static readonly Color BossAlien = new(0.6f, 0.12f, 0.15f);
     public static readonly Color Gun = new(0.18f, 0.19f, 0.22f);
 
-    // HDRP uses physical light units, so emissive colours are written with exposure weight 0
-    // (i.e. not affected by auto exposure) and this multiplier controls how hot they look.
-    public const float EmissionScale = 2.5f;
+    // How hot glowing parts look (emission = colour x glow x this). Above ~1 they start to bloom.
+    public const float EmissionScale = 1.2f;
 
     private static MaterialPropertyBlock _block;
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -73,9 +72,10 @@ public static class Mats
         }
         if (mat.HasProperty("_EmissionColor")) // URP / Built-in
         {
+            // Emission stays on (black when unused) so runtime tints can make anything glow.
             mat.SetColor("_EmissionColor", glow);
-            if (emission > 0f) mat.EnableKeyword("_EMISSION");
-            else mat.DisableKeyword("_EMISSION");
+            mat.EnableKeyword("_EMISSION");
+            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission; // URP keys _EMISSION off this flag
         }
     }
 }

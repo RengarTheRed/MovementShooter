@@ -44,7 +44,8 @@ public static class GameSettings
     public static void Apply()
     {
         AudioListener.volume = Volume;
-        if (!Application.isEditor) Screen.fullScreen = Fullscreen;
+        // Browsers only allow fullscreen from a click, so the web build toggles it from the options menu.
+        if (!Application.isEditor && Application.platform != RuntimePlatform.WebGLPlayer) Screen.fullScreen = Fullscreen;
     }
 
     public static float BestTime
