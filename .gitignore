@@ -77,8 +77,9 @@ crashlytics-build.properties
 # Jetbrains .idea folder
 /.[Ii]dea
 
-#Lighting Data
-/[Aa]ssets/[Ss]cenes/Game/
+#Lighting Data (the baked NavMesh is kept: the scene needs it)
+/[Aa]ssets/[Ss]cenes/Game/*
+!/[Aa]ssets/[Ss]cenes/Game/NavMesh-*
 Assets/PlayFabEditorExtensions/Editor/Resources/PlayFabEditorPrefsSO.asset
 Assets/PlayFabEditorExtensions/Editor/Resources/PlayFabEditorPrefsSO.asset.meta
 Assets/PlayFabSDK/Shared/Public/Resources/PlayFabSharedSettings.asset
