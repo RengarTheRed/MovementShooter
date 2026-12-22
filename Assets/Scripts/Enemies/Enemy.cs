@@ -18,6 +18,11 @@ public abstract class Enemy : MonoBehaviour, IDamageable
     public Animator animator;
     [Tooltip("Renderers that flash white when hit.")]
     public Renderer[] flashRenderers;
+    [Tooltip("Colour of the chunks it bursts into.")]
+    public Color gibColor = Color.green;
+    public int gibCount = 8;
+    [Tooltip("How far a hit shoves it (metres per point of damage).")]
+    public float knockback = 0.12f;
 
     public float Health { get; protected set; }
     public Team Team => Team.Enemy;
@@ -33,6 +38,7 @@ public abstract class Enemy : MonoBehaviour, IDamageable
     protected float RepathTimer;
 
     private float _flash;
+    private bool _telegraph;
 
     protected virtual void Awake()
     {
@@ -77,8 +83,22 @@ public abstract class Enemy : MonoBehaviour, IDamageable
         _flash = 0.08f;
         SetFlash(true);
         Sfx.At(Sfx.EnemyHurt, transform.position + Vector3.up, 0.6f);
-        if (Health <= 0f) Die();
-        else OnHurt(info);
+        if (Health <= 0f)
+        {
+            if (info.Source == Team.Player) HUD.KillMarker();
+            Die();
+        }
+        else
+        {
+            // Shove it back a little along the shot so hits feel like they land.
+            if (knockback > 0f && Agent.enabled && Agent.isOnNavMesh)
+            {
+                Vector3 push = info.Direction;
+                push.y = 0f;
+                Agent.Move(push.normalized * Mathf.Min(info.Amount * knockback, 0.6f));
+            }
+            OnHurt(info);
+        }
     }
 
     protected virtual void OnHurt(DamageInfo info) { }
@@ -86,9 +106,12 @@ public abstract class Enemy : MonoBehaviour, IDamageable
     protected virtual void Die()
     {
         Health = 0f;
+        _telegraph = false;
         SetFlash(false);
         Sfx.At(Sfx.EnemyDeath, transform.position + Vector3.up, 0.9f);
         Fx.Burst(transform.position + Vector3.up, Mats.Portal, 1.2f);
+        Debris.Spawn(transform.position + Vector3.up * 0.9f, gibColor, gibCount, 7f, 0.22f, 0.4f);
+        if (GameManager.Instance != null) GameManager.Instance.HitStop(0.045f);
         if (GameManager.Instance != null) GameManager.Instance.Kills++;
 
         if (UnityEngine.Random.value < dropChance) Pickup.DropRandom(transform.position + Vector3.up * 0.6f);
@@ -120,8 +143,17 @@ public abstract class Enemy : MonoBehaviour, IDamageable
         foreach (var r in flashRenderers)
         {
             if (on) Mats.Tint(r, Color.white, 3f);
+            else if (_telegraph) Mats.Tint(r, Mats.Interact, 1.6f);
             else Mats.ClearTint(r);
         }
+    }
+
+    /// <summary>Glows hot orange while winding up an attack so the player can read it.</summary>
+    protected void SetTelegraph(bool on)
+    {
+        if (_telegraph == on) return;
+        _telegraph = on;
+        if (_flash <= 0f) SetFlash(false);
     }
 
     protected void SetMoving(bool moving)

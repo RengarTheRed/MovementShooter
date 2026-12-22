@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -36,7 +37,11 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    /// <summary>Run time at which each room was completed, in room order.</summary>
+    public readonly List<(string room, float time)> Splits = new();
+
     private Checkpoint _checkpoint;
+    private float _hitStopUntil, _slowUntil, _slowScale = 1f, _slowLength = 1f;
 
     private static bool _skipMenuOnLoad;
 
@@ -60,6 +65,8 @@ public class GameManager : MonoBehaviour
     private void Start()
     {
         _checkpoint = station.checkpoints.Count > 0 ? station.checkpoints[0] : null;
+        foreach (var room in station.rooms)
+            room.Completed += r => Splits.Add((r.displayName, RunTime));
 
         if (_skipMenuOnLoad)
         {
@@ -76,7 +83,9 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
-        if (Current == State.Playing) RunTime += Time.deltaTime;
+        // The run timer is real time, so hit-stop and slow motion don't flatter it.
+        if (Current == State.Playing) RunTime += Time.unscaledDeltaTime;
+        UpdateTimeScale();
 
         if (GameInput.Pause.WasPressedThisFrame())
         {
@@ -101,6 +110,33 @@ public class GameManager : MonoBehaviour
             Time.unscaledTime - _lockRequestedAt > 1f)
             Pause();
 #endif
+    }
+
+    // ---- time effects -------------------------------------------------------------------------
+
+    /// <summary>Freezes the game for a moment (kills): sells the impact.</summary>
+    public void HitStop(float seconds)
+    {
+        if (Current != State.Playing) return;
+        _hitStopUntil = Mathf.Max(_hitStopUntil, Time.unscaledTime + seconds);
+    }
+
+    /// <summary>Slow motion that eases back to normal speed (boss death).</summary>
+    public void SlowMotion(float scale, float seconds)
+    {
+        _slowScale = scale;
+        _slowLength = seconds;
+        _slowUntil = Time.unscaledTime + seconds;
+    }
+
+    private void UpdateTimeScale()
+    {
+        if (Current != State.Playing && Current != State.Dead) return;
+        float scale = 1f;
+        float slowLeft = _slowUntil - Time.unscaledTime;
+        if (slowLeft > 0f) scale = Mathf.Lerp(1f, _slowScale, Mathf.Clamp01(slowLeft / (_slowLength * 0.5f)));
+        if (Time.unscaledTime < _hitStopUntil) scale = Mathf.Min(scale, 0.05f);
+        Time.timeScale = scale;
     }
 
     // ---- flow ---------------------------------------------------------------------------------
@@ -172,6 +208,7 @@ public class GameManager : MonoBehaviour
     public void ReturnToCheckpoint()
     {
         if (_checkpoint == null) return;
+        HUD.Fade(0.45f);
         Player.Movement.Teleport(_checkpoint.SpawnPosition, _checkpoint.SpawnRotation);
         Player.Look.SetLook(_checkpoint.SpawnRotation.eulerAngles.y, 0f);
     }
@@ -190,6 +227,7 @@ public class GameManager : MonoBehaviour
         var pos = _checkpoint != null ? _checkpoint.SpawnPosition : station.playerSpawn.position;
         var rot = _checkpoint != null ? _checkpoint.SpawnRotation : station.playerSpawn.rotation;
         Player.Respawn(pos, rot);
+        HUD.Fade(0.6f);
         HUD.ShowDeath(false);
         if (Current == State.Dead)
         {
@@ -202,6 +240,7 @@ public class GameManager : MonoBehaviour
     {
         if (Current == State.Victory) return;
         Current = State.Victory;
+        Time.timeScale = 1f;
         Player.SetControls(false);
         Player.Weapons.CancelZoom();
         float best = GameSettings.BestTime;
@@ -213,7 +252,7 @@ public class GameManager : MonoBehaviour
         }
         Sfx.UI(Sfx.Victory, 0.9f, 0f);
         HUD.SetObjective("");
-        menus.ShowVictory(RunTime, best, newBest, Kills, Deaths);
+        menus.ShowVictory(RunTime, best, newBest, Kills, Deaths, Splits);
         LockCursor(false);
     }
 

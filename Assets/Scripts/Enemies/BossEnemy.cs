@@ -141,6 +141,9 @@ public class BossEnemy : Enemy
         foreach (var orb in shieldOrbs) if (orb) orb.gameObject.SetActive(false);
         Fx.Explosion(transform.position + Vector3.up * 2.5f, 8f);
         Sfx.At(Sfx.Explosion, transform.position, 1f);
+        Debris.Spawn(transform.position + Vector3.up * 3f, Mats.Hazard, 14, 12f, 0.5f, 3f);
         base.Die();
+        if (GameManager.Instance != null) GameManager.Instance.SlowMotion(0.25f, 1.4f);
+        if (Target != null) Target.Look.AddShake(2f);
     }
 }

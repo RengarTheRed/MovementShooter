@@ -98,6 +98,9 @@ MonoBehaviour:
   animator: {fileID: 7570441676992572740}
   flashRenderers:
   - {fileID: 1059239423070534406}
+  gibColor: {r: 0.35, g: 0.8, b: 0.3, a: 1}
+  gibCount: 8
+  knockback: 0.15
   fist: {fileID: 0}
 --- !u!1001 &4063664347484049621
 PrefabInstance:

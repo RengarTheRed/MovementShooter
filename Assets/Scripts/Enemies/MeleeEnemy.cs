@@ -39,6 +39,7 @@ public class MeleeEnemy : Enemy
                     _state = State.Windup;
                     _timer = Windup;
                     Stop();
+                    SetTelegraph(true);
                     if (Animator) Animator.SetTrigger("Attack");
                 }
                 break;
@@ -49,6 +50,7 @@ public class MeleeEnemy : Enemy
                 if (fist) fist.localPosition = Vector3.Lerp(_fistRest + new Vector3(0.1f, 0.3f, -0.3f), _fistRest, _timer / Windup);
                 if (_timer <= 0f)
                 {
+                    SetTelegraph(false);
                     Strike();
                     _state = State.Recover;
                     _timer = Recovery;

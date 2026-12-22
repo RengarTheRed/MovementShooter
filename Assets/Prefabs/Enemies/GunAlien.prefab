@@ -619,5 +619,8 @@ MonoBehaviour:
   - {fileID: 4188758626543022783}
   - {fileID: 840736535055459033}
   - {fileID: 2348427912876130238}
+  gibColor: {r: 0.55, g: 0.3, b: 0.85, a: 1}
+  gibCount: 11
+  knockback: 0.08
   muzzle: {fileID: 2021624125126246048}
   gunGlow: {fileID: 3762204946724995749}

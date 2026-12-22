@@ -30,6 +30,9 @@ public class HUD : MonoBehaviour
     public TextMeshProUGUI interactText;
     public TextMeshProUGUI bossName;
     public TextMeshProUGUI deathText;
+    [Tooltip("Big room name shown when entering a room.")]
+    public TextMeshProUGUI roomTitle;
+    public TextMeshProUGUI roomNumber;
 
     [Header("Images")]
     public Image hpFill;
@@ -38,10 +41,13 @@ public class HUD : MonoBehaviour
     public Image bossFill;
     public Image vignette;
     public Image deathOverlay;
+    [Tooltip("Full-screen black, used to fade respawns.")]
+    public Image fadeOverlay;
+    public RectTransform titleLine;
     public Image[] crosshair;
     public Image[] hitMarker;
 
-    private float _hintTimer, _toastTimer, _hitTimer, _damageTimer;
+    private float _hintTimer, _toastTimer, _hitTimer, _damageTimer, _titleTimer, _fade, _killTimer;
     private BossEnemy _boss;
     private bool _deathShown;
 
@@ -75,6 +81,34 @@ public class HUD : MonoBehaviour
         Instance._hitTimer = 0.12f;
         Sfx.UI(Sfx.Hit, 0.35f, 0.15f);
     }
+
+    /// <summary>Bigger, longer marker + a distinct sound when your hit kills.</summary>
+    public static void KillMarker()
+    {
+        if (!Instance) return;
+        Instance._killTimer = 0.25f;
+        Instance._hitTimer = 0.25f;
+        Sfx.UI(Sfx.Kill, 0.55f, 0.05f);
+    }
+
+    public static void RoomTitle(string name, int number)
+    {
+        if (!Instance || string.IsNullOrEmpty(name)) return;
+        Instance.roomTitle.text = name.ToUpperInvariant();
+        Instance.roomNumber.text = number > 0 ? $"SECTOR {number:00}" : "";
+        Instance._titleTimer = 3.2f;
+        Sfx.UI(Sfx.Room, 0.5f, 0f);
+    }
+
+    /// <summary>Snaps to black and fades back in (respawns, falling out of the level).</summary>
+    public static void Fade(float seconds)
+    {
+        if (!Instance) return;
+        Instance._fade = Mathf.Max(Instance._fade, 1f);
+        Instance._fadeSpeed = 1f / Mathf.Max(0.05f, seconds);
+    }
+
+    private float _fadeSpeed = 2f;
 
     public static void DamageFlash(Vector3 direction)
     {
@@ -111,6 +145,10 @@ public class HUD : MonoBehaviour
         objectiveText.text = "";
         foreach (var img in hitMarker) img.color = Color.clear;
         bossBar.gameObject.SetActive(false);
+        roomTitle.alpha = 0f;
+        roomNumber.alpha = 0f;
+        if (titleLine) titleLine.localScale = new Vector3(0f, 1f, 1f);
+        fadeOverlay.color = Color.clear;
     }
 
     private void OnDestroy()
@@ -157,7 +195,14 @@ public class HUD : MonoBehaviour
         bool zoom = w.Zoomed;
         foreach (var img in crosshair) img.color = new Color(1f, 1f, 1f, zoom ? 0.35f : 0.9f);
         _hitTimer -= dt;
-        foreach (var img in hitMarker) img.color = _hitTimer > 0f ? new Color(1f, 0.35f, 0.3f, 1f) : Color.clear;
+        _killTimer -= dt;
+        bool kill = _killTimer > 0f;
+        float spread = kill ? 1f + (0.25f - _killTimer) * 2f : 1f;
+        foreach (var img in hitMarker)
+        {
+            img.color = _hitTimer > 0f ? (kill ? new Color(1f, 0.15f, 0.1f, 1f) : new Color(1f, 1f, 1f, 0.95f)) : Color.clear;
+            img.rectTransform.localScale = Vector3.one * (kill ? 1.5f * spread : 1f);
+        }
 
         // Interact.
         interactText.text = p.Focused != null ? $"[{InteractKey()}] Use {p.Focused.InteractName}" : "";
@@ -183,6 +228,18 @@ public class HUD : MonoBehaviour
             bossFill.color = _boss.Shielded ? Mats.Accent : Mats.Hazard;
             bossName.text = _boss.Shielded ? "ALIEN LEADER  -  SHIELDED: KILL THE MINIONS" : "ALIEN LEADER";
         }
+
+        // Room title card: slides in, holds, fades.
+        _titleTimer -= dt;
+        float titleAlpha = Mathf.Clamp01(_titleTimer / 0.6f) * Mathf.Clamp01((3.2f - _titleTimer) / 0.25f);
+        roomTitle.alpha = titleAlpha;
+        roomNumber.alpha = titleAlpha * 0.8f;
+        roomTitle.characterSpacing = Mathf.Lerp(30f, 8f, Mathf.Clamp01((3.2f - _titleTimer) / 0.8f));
+        if (titleLine) titleLine.localScale = new Vector3(Mathf.Clamp01((3.2f - _titleTimer) / 0.5f) * titleAlpha, 1f, 1f);
+
+        // Respawn fade.
+        _fade = Mathf.MoveTowards(_fade, 0f, dt * _fadeSpeed);
+        fadeOverlay.color = new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, _fade));
 
         // Death overlay.
         float target = _deathShown ? 1f : 0f;

@@ -54,16 +54,26 @@ public class CombatRoom : Room
                     e.Died += OnEnemyDied;
                 }
                 else if (_alive <= 0 && _pending <= 0) NextWave();
+                ShowCount();
             });
             delay += 0.35f;
         }
         if (_pending == 0) NextWave();
+        else ShowCount();
     }
 
     private void OnEnemyDied(Enemy e)
     {
         _alive--;
+        ShowCount();
         if (_alive <= 0 && _pending <= 0) NextWave();
+    }
+
+    private void ShowCount()
+    {
+        if (!IsActive) return;
+        string wave = waves.Count > 1 ? $"  WAVE {_wave + 1}/{waves.Count}" : "";
+        HUD.SetObjective($"{objective}  [{EnemiesRemaining} LEFT]{wave}");
     }
 
     public int EnemiesRemaining => _alive + _pending;

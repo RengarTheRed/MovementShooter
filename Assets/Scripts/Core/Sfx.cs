@@ -28,6 +28,14 @@ public class Sfx : MonoBehaviour
     public AudioClip catchClip;
     public AudioClip swingClip;
     public AudioClip checkpointClip;
+    public AudioClip jumpClip;
+    public AudioClip landClip;
+    public AudioClip footstepClip;
+    public AudioClip slideClip;
+    public AudioClip mantleClip;
+    public AudioClip jumpPadClip;
+    public AudioClip killClip;
+    public AudioClip roomClip;
 
     [Header("Voices (round-robin)")]
     public AudioSource[] sources;
@@ -55,6 +63,14 @@ public class Sfx : MonoBehaviour
     public static AudioClip Catch => _instance ? _instance.catchClip : null;
     public static AudioClip Swing => _instance ? _instance.swingClip : null;
     public static AudioClip Checkpoint => _instance ? _instance.checkpointClip : null;
+    public static AudioClip Jump => _instance ? _instance.jumpClip : null;
+    public static AudioClip Land => _instance ? _instance.landClip : null;
+    public static AudioClip Footstep => _instance ? _instance.footstepClip : null;
+    public static AudioClip Slide => _instance ? _instance.slideClip : null;
+    public static AudioClip Mantle => _instance ? _instance.mantleClip : null;
+    public static AudioClip JumpPad => _instance ? _instance.jumpPadClip : null;
+    public static AudioClip Kill => _instance ? _instance.killClip : null;
+    public static AudioClip Room => _instance ? _instance.roomClip : null;
 
     private void Awake() => _instance = this;
 

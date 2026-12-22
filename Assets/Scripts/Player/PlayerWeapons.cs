@@ -52,6 +52,8 @@ public class PlayerWeapons : MonoBehaviour
     public GameObject[] models;
     public Transform[] muzzles;
     public GameObject[] flashes;
+    [Tooltip("Flashes on each shot so muzzle flashes light up the room.")]
+    public Light muzzleLight;
 
     public WeaponDef[] Defs => weapons;
     public float[] Ammo { get; private set; }
@@ -70,6 +72,7 @@ public class PlayerWeapons : MonoBehaviour
     private float _flashTimer;
     private ThrownGun _thrown;
     private bool _viewVisible = true;
+    private Vector2 _sway;
 
     private void Awake()
     {
@@ -174,8 +177,15 @@ public class PlayerWeapons : MonoBehaviour
         if (Physics.Linecast(cam.position, muzzle, Layers.EnvironmentMask, QueryTriggerInteraction.Ignore))
             muzzle = cam.position;
 
+        if (muzzleLight)
+        {
+            muzzleLight.color = d.color;
+            muzzleLight.intensity = d.hitscan ? 14f : 6f;
+        }
+
         if (d.hitscan)
         {
+            player.Look.AddShake(0.35f);
             Sfx.UI(Sfx.Sniper, 0.9f);
             Fx.Tracer(muzzle, aimPoint, d.color, 0.06f, 0.15f);
             if (hitSomething)
@@ -248,14 +258,31 @@ public class PlayerWeapons : MonoBehaviour
         _switchAnim = Mathf.MoveTowards(_switchAnim, 0f, 4f * dt);
         _kick = Mathf.MoveTowards(_kick, 0f, 10f * dt);
         _flashTimer -= dt;
-        for (int i = 0; i < flashes.Length; i++) flashes[i].SetActive(i == Current && _flashTimer > 0f);
+        for (int i = 0; i < flashes.Length; i++)
+        {
+            bool on = i == Current && _flashTimer > 0f;
+            flashes[i].SetActive(on);
+            // Random roll so consecutive flashes don't look identical.
+            if (on) flashes[i].transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
+        }
+        if (muzzleLight)
+        {
+            muzzleLight.intensity = Mathf.MoveTowards(muzzleLight.intensity, 0f, 120f * dt);
+            muzzleLight.enabled = muzzleLight.intensity > 0.05f;
+        }
 
         var m = player.Movement;
         float bob = m.Grounded && !m.Sliding ? Mathf.Sin(Time.time * 12f) * 0.012f * Mathf.Clamp01(m.HorizontalSpeed / 8f) : 0f;
         Vector3 basePos = Zoomed ? new Vector3(0f, -0.12f, 0.35f) : new Vector3(0.26f, -0.24f, 0.45f);
         Vector3 target = basePos + new Vector3(0f, bob - _switchAnim * 0.3f, -_kick * 0.06f);
+        // Sway: the gun lags behind mouse movement and dips when you land.
+        Vector2 look = player.Look.LookDelta;
+        _sway = Vector2.Lerp(_sway, Vector2.ClampMagnitude(look * (Zoomed ? 0.1f : 0.6f), 4f), 10f * dt);
+        target += new Vector3(-_sway.x * 0.006f, -_sway.y * 0.006f, 0f);
+        if (m.Sliding) target += new Vector3(-0.04f, -0.03f, 0f);
         viewRoot.localPosition = Vector3.Lerp(viewRoot.localPosition, target, 20f * dt);
-        viewRoot.localRotation = Quaternion.Euler(-_kick * 4f, 0f, m.CameraRoll * -0.5f);
+        viewRoot.localRotation = Quaternion.Euler(-_kick * 4f + _sway.y * 1.5f, -_sway.x * 1.5f,
+            m.CameraRoll * -0.5f + _sway.x * 2f + (m.Sliding ? 8f : 0f));
         if (_viewVisible && viewRoot.gameObject.activeSelf == false) viewRoot.gameObject.SetActive(true);
     }
 }

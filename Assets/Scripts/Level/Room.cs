@@ -20,6 +20,8 @@ public class Room : MonoBehaviour
     {
         if (IsActive || IsComplete) return;
         IsActive = true;
+        var gm = GameManager.Instance;
+        HUD.RoomTitle(displayName, gm != null ? gm.Station.rooms.IndexOf(this) + 1 : 0);
         HUD.SetObjective(objective);
         if (!string.IsNullOrEmpty(activationHint)) HUD.Hint(activationHint, 8f);
         OnActivated();

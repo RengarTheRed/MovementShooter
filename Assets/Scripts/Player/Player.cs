@@ -106,14 +106,11 @@ public class Player : MonoBehaviour, IDamageable
 
     public void GiveInvincibility(float seconds) => InvincibleTime = Mathf.Max(InvincibleTime, seconds);
 
-    /// <summary>Fell into a pit: small penalty, back to the checkpoint.</summary>
+    /// <summary>Fell into a pit: straight back to the last checkpoint (the lost progress is the penalty).</summary>
     public void FellOut()
     {
         if (Dead) return;
-        Health -= 2f * GameSettings.DamageTakenMultiplier;
-        _lastDamageTime = Time.time;
-        if (Health <= 0f) { Die(); return; }
-        Sfx.UI(Sfx.PlayerHurt, 0.8f);
+        Sfx.UI(Sfx.PlayerHurt, 0.5f);
         GameManager.Instance.ReturnToCheckpoint();
     }
 

@@ -21,6 +21,8 @@ public class GameAssets : MonoBehaviour
     public Projectile projectile;
     public LineRenderer tracer;
     public Renderer burst;
+    [Tooltip("Small cube used for gibs and explosion debris.")]
+    public Renderer debris;
 
     private void Awake() => Instance = this;
 
