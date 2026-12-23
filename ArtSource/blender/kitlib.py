@@ -215,6 +215,14 @@ class Kit:
         h = (y1 - y0 - .06) / n
         for i in range(n):
             with self.push(T((x0 + x1) / 2, y0 + .03 + h * (i + .5), z - d * .5), R("x", -35)): self.box((0, 0, 0), (x1 - x0 - .07, h * .75, .008), slot, .002)
+    def louvre(self, x0, y0, x1, y1, z, n=6, slot=GM, frame=PB):
+        """Raised vent for walls; z is a few mm above the panel. Everything stays in front of the panel, because slats
+        level with it (as in vent, which sinks into it) flicker when seen from across a room."""
+        h = (y1 - y0 - .06) / n; t = h * .375 * math.sin(math.radians(35)) + .0033; b = z + .004  # t: half a louvre's depth
+        self.ring(rect(x0, y0, x1, y1), rect(x0 + .03, y0 + .03, x1 - .03, y1 - .03), z - .01, b + 2 * t + .005, frame, .008)
+        self.face([(x0, y0, b), (x1, y0, b), (x1, y1, b), (x0, y1, b)], (0, 0, 1), RB, 0)
+        for i in range(n):
+            with self.push(T((x0 + x1) / 2, y0 + .03 + h * (i + .5), b + t + .001), R("x", -35)): self.box((0, 0, 0), (x1 - x0 - .07, h * .75, .008), slot, .002)
     def greeble(self, x0, y0, x1, y1, z, n, seed=0, slots=(GM, PB, ST, GM), hi=.05):
         r = random.Random(seed)
         for _ in range(n):
