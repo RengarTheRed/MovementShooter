@@ -138,7 +138,7 @@ Code is made purely by me with some inspiration from Tutorials / ChatGPT / Googl
 ### Assets
 - Courier Prime Font [^1]
 - Station Display font, station models, aliens, weapons and textures: original, made for this game
-- Mixamo animations [^2] are still in `Assets/Animations/Enemies/Melee`, but the game no longer uses them
+- One Mixamo animation [^2] is still in `Assets/Animations/Enemies/Melee`, but the game no longer uses it
 
 The original version used the Synty Sci-Fi Space Pack, Behavior Designer and PlayFab. None of these are needed any more. The old Synty-based scene is still in the git history (commit `fcfc32d`).
 
