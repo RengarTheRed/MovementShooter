@@ -8,8 +8,9 @@ public static class Mats
     public static readonly Color Wall = new(0.40f, 0.43f, 0.48f);
     public static readonly Color Ceiling = new(0.32f, 0.34f, 0.38f);
     public static readonly Color Trim = new(0.15f, 0.16f, 0.18f);
+    public static readonly Color Seam = new(0.07f, 0.075f, 0.085f);
     public static readonly Color Cover = new(0.62f, 0.55f, 0.42f);
-    public static readonly Color Platform = new(0.75f, 0.75f, 0.78f);
+    public static readonly Color Platform = new(0.5f, 0.52f, 0.56f);
     public static readonly Color RunWall = new(0.22f, 0.42f, 0.85f);
     public static readonly Color Accent = new(0.2f, 0.8f, 1f);
     public static readonly Color Hazard = new(1f, 0.25f, 0.1f);

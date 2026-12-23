@@ -12,6 +12,8 @@ public class Projectile : MonoBehaviour
 
     [Tooltip("Ball renderer (tinted per shot).")]
     public Renderer body;
+    [Tooltip("Soft halo around the ball (tinted per shot).")]
+    public Renderer halo;
     public TrailRenderer trail;
 
     private Vector3 _velocity;
@@ -20,6 +22,7 @@ public class Projectile : MonoBehaviour
     private float _life;
     private int _bouncesLeft;
     private Team _team;
+    private Color _color;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -47,9 +50,11 @@ public class Projectile : MonoBehaviour
         p._damage = damage;
         p._radius = radius;
         p._team = team;
+        p._color = color;
         p._bouncesLeft = bounces;
         p._life = life;
         Mats.Tint(p.body, color, 3f);
+        Mats.Tint(p.halo, color, 0.5f);
         Mats.Tint(p.trail, color, 2f);
         p.trail.widthMultiplier = radius * 1.5f;
         p.trail.Clear();
@@ -86,6 +91,7 @@ public class Projectile : MonoBehaviour
                     distance -= hit.distance + _radius;
                     continue;
                 }
+                Fx.Burst(hit.point, _color, _radius * 3f);
                 if (target.IsAlive)
                 {
                     target.TakeDamage(new DamageInfo(_damage, hit.point, dir, _team));
@@ -102,6 +108,7 @@ public class Projectile : MonoBehaviour
                 distance -= hit.distance;
                 dir = Vector3.Reflect(dir, hit.normal);
                 _velocity = dir * _velocity.magnitude;
+                Fx.Burst(pos, _color, _radius * 2f);
                 Sfx.At(Sfx.Click, pos, 0.25f);
                 continue;
             }

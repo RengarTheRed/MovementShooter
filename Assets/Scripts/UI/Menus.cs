@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -123,13 +125,37 @@ public class Menus : MonoBehaviour
     public void ShowMain() => Show(mainPanel);
     public void ShowPause() => Show(pausePanel);
 
-    public void ShowVictory(float time, float best, bool newBest, int kills, int deaths)
+    /// <summary>Par for a clean run is about five minutes.</summary>
+    public static string Rank(float time, int deaths)
     {
-        victoryStats.text =
-            $"Time   {UIKit.FormatTime(time)}{(newBest ? "  <color=#5f5>NEW BEST</color>" : "")}\n" +
-            $"Best   {UIKit.FormatTime(best)}\n" +
-            $"Kills  {kills}\n" +
-            $"Deaths {deaths}";
+        if (time < 240f && deaths == 0) return "S";
+        if (time < 300f && deaths <= 1) return "A";
+        if (time < 420f && deaths <= 3) return "B";
+        return "C";
+    }
+
+    public void ShowVictory(float time, float best, bool newBest, int kills, int deaths,
+        IReadOnlyList<(string room, float time)> splits = null)
+    {
+        string rank = Rank(time, deaths);
+        string rankColor = rank switch { "S" => "#ffd23f", "A" => "#5fe0ff", "B" => "#9fe870", _ => "#c0c8d0" };
+        var sb = new StringBuilder();
+        sb.Append($"<size=150%>RANK <color={rankColor}>{rank}</color></size>\n\n");
+        sb.Append($"Time   {UIKit.FormatTime(time)}{(newBest ? "  <color=#5f5>NEW BEST</color>" : "")}\n");
+        sb.Append($"Best   {UIKit.FormatTime(best)}\n");
+        sb.Append($"Kills  {kills}    Deaths {deaths}\n");
+        if (splits != null && splits.Count > 0)
+        {
+            sb.Append("\n<size=70%><color=#9fb0c0>");
+            float prev = 0f;
+            foreach (var (room, t) in splits)
+            {
+                sb.Append($"{room,-18} {UIKit.FormatTime(t - prev)}\n");
+                prev = t;
+            }
+            sb.Append("</color></size>");
+        }
+        victoryStats.text = sb.ToString();
         Show(victoryPanel);
     }
 

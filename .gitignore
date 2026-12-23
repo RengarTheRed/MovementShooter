@@ -77,8 +77,7 @@ crashlytics-build.properties
 # Jetbrains .idea folder
 /.[Ii]dea
 
-#Lighting Data
-/[Aa]ssets/[Ss]cenes/Game/
+# Baked scene data (Assets/Scenes/Game: NavMesh, lightmaps, probes) is tracked: the scene needs it
 Assets/PlayFabEditorExtensions/Editor/Resources/PlayFabEditorPrefsSO.asset
 Assets/PlayFabEditorExtensions/Editor/Resources/PlayFabEditorPrefsSO.asset.meta
 Assets/PlayFabSDK/Shared/Public/Resources/PlayFabSharedSettings.asset

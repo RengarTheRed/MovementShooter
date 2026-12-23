@@ -18,6 +18,9 @@ public class ExplosiveBarrel : MonoBehaviour, IDamageable
 
         Vector3 c = transform.position;
         Fx.Explosion(c, radius);
+        Debris.Spawn(c, Mats.Hazard, 10, 10f, 0.25f, 1.5f);
+        var player = GameManager.Instance != null ? GameManager.Instance.Player : null;
+        if (player != null) player.Look.AddShake(Mathf.Clamp01(1f - Vector3.Distance(player.transform.position, c) / 25f) * 1.5f);
         Sfx.At(Sfx.Explosion, c, 1f);
         gameObject.SetActive(false);
         Combat.Explode(c, radius, damage, Team.Neutral, 0.4f);

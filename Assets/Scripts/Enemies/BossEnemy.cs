@@ -20,6 +20,8 @@ public class BossEnemy : Enemy
     public LineRenderer laser;
     [Tooltip("Orbs that circle the boss while it is shielded.")]
     public Transform[] shieldOrbs;
+    [Tooltip("Optional: bubble shown while it is shielded.")]
+    public GameObject shieldBubble;
 
     private Vector3 _aimPoint;
     private bool _shielded;
@@ -39,6 +41,7 @@ public class BossEnemy : Enemy
         _shielded = shielded;
         DamageTakenMultiplier = shielded ? 0.2f : 1f;
         foreach (var orb in shieldOrbs) if (orb) orb.gameObject.SetActive(shielded);
+        if (shieldBubble) shieldBubble.SetActive(shielded);
     }
 
     protected override void Update()
@@ -68,6 +71,7 @@ public class BossEnemy : Enemy
                     _state = State.Stomp;
                     _timer = 0.9f;
                     Stop();
+                    if (Animator) Animator.SetTrigger("Stomp");
                     Sfx.At(Sfx.Charge, transform.position, 0.6f);
                 }
                 else if (_timer <= 0f && CanSeeTarget(muzzle.position))
@@ -77,6 +81,7 @@ public class BossEnemy : Enemy
                     _aimPoint = Target.Center;
                     laser.enabled = true;
                     Stop();
+                    if (Animator) Animator.SetBool("Charging", true);
                     Sfx.At(Sfx.Charge, muzzle.position, 1f, 0f);
                 }
                 break;
@@ -115,6 +120,11 @@ public class BossEnemy : Enemy
     private void FireRail(Vector3 dir)
     {
         laser.enabled = false;
+        if (Animator)
+        {
+            Animator.SetBool("Charging", false);
+            Animator.SetTrigger("Attack");
+        }
         Vector3 start = muzzle.position;
         Vector3 end = start + dir * 150f;
         if (Physics.Raycast(start, dir, out var hit, 150f, Layers.ShootMask, QueryTriggerInteraction.Ignore))
@@ -139,8 +149,12 @@ public class BossEnemy : Enemy
     {
         laser.enabled = false;
         foreach (var orb in shieldOrbs) if (orb) orb.gameObject.SetActive(false);
+        if (shieldBubble) shieldBubble.SetActive(false);
         Fx.Explosion(transform.position + Vector3.up * 2.5f, 8f);
         Sfx.At(Sfx.Explosion, transform.position, 1f);
+        Debris.Spawn(transform.position + Vector3.up * 3f, Mats.Hazard, 14, 12f, 0.5f, 3f);
         base.Die();
+        if (GameManager.Instance != null) GameManager.Instance.SlowMotion(0.25f, 1.4f);
+        if (Target != null) Target.Look.AddShake(2f);
     }
 }
