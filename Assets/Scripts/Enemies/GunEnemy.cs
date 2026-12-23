@@ -111,6 +111,8 @@ public class GunEnemy : Enemy
         Vector3 aim = Target.Center + Random.insideUnitSphere * 0.4f;
         Vector3 dir = (aim - muzzle.position).normalized;
         Projectile.Spawn(muzzle.position, dir * ShotSpeed, Damage, Team.Enemy, Mats.EnemyShot, 0.2f, 0, 5f);
+        Fx.Burst(muzzle.position, Mats.EnemyShot, 0.5f);
+        if (Animator) Animator.SetTrigger("Attack");
         Sfx.At(Sfx.Rifle, muzzle.position, 0.6f, 0.15f);
     }
 }

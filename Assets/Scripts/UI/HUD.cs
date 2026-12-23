@@ -46,6 +46,8 @@ public class HUD : MonoBehaviour
     public RectTransform titleLine;
     public Image[] crosshair;
     public Image[] hitMarker;
+    [Tooltip("Sniper scope overlay.")]
+    public CanvasGroup scope;
 
     private float _hintTimer, _toastTimer, _hitTimer, _damageTimer, _titleTimer, _fade, _killTimer;
     private BossEnemy _boss;
@@ -193,7 +195,8 @@ public class HUD : MonoBehaviour
 
         // Crosshair + hitmarker.
         bool zoom = w.Zoomed;
-        foreach (var img in crosshair) img.color = new Color(1f, 1f, 1f, zoom ? 0.35f : 0.9f);
+        foreach (var img in crosshair) img.color = new Color(1f, 1f, 1f, scope && w.Scoped ? 0f : zoom ? 0.35f : 0.9f);
+        if (scope) scope.alpha = w.Scoped ? Mathf.MoveTowards(scope.alpha, 1f, dt * 14f) : 0f;
         _hitTimer -= dt;
         _killTimer -= dt;
         bool kill = _killTimer > 0f;

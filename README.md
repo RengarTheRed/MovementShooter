@@ -1,7 +1,7 @@
 # Movement Shooter
 A short first-person shooter about momentum. You're a super-guard who wakes up on a space station overrun by aliens. Clear it room by room with wall running, crouch sliding and a pair of space guns, then beat the alien leader on the bridge.
 
-The game is a complete **greybox** build: a normal Unity scene made of primitives, prefabs and greybox materials, so the project opens and plays without any paid art packs.
+Everything you see (the station, the three alien species, the guns, the effects and the display typeface) is original and generated from the scripts in `ArtSource/`, so the project opens and plays without any paid art packs. The level was built as a greybox first, and that greybox is still there underneath: it does all the collision and navigation, and the art is dressed over the top of it.
 
 ## Running it
 1. Open the project folder with **Unity 6000.7 LTS** (or newer) in Unity Hub.
@@ -54,7 +54,7 @@ Mechanics:
 - **Weapons.** An automatic plasma rifle whose orbs bounce off walls, and a hitscan rail sniper. There is no reload key: ammo regenerates when you stop firing, and throwing your gun into an alien refills everything at once.
 - **Pickups.** Health, infinite ammo and invincibility. Enemies drop them sometimes; minions in the boss room drop them more often.
 - **Checkpoints.** One sits before each room. Falling into a pit costs no health; you fade back to the last checkpoint. Puzzle rooms have extra checkpoints mid-climb.
-- **Feedback.** Kills give a hit-stop, debris, a kill marker and a sound; the boss dies in slow motion. Attacking melee aliens glow orange during their wind-up. Landings dip the camera, and the guns sway and flash.
+- **Feedback.** Kills give a hit-stop, debris, a kill marker and a sound; the boss dies in slow motion. Attacking melee aliens glow during their wind-up, and dead aliens burn away. Landings dip the camera, and the guns sway and flash. Zooming the rail sniper looks through a proper scope.
 - **Options.** Sensitivity, FOV, volume, difficulty (scales the damage you take), invert Y and fullscreen. Options are saved.
 
 ### Changes from the design doc
@@ -66,10 +66,14 @@ Mechanics:
 ## Project layout
 ```
 Assets/Scenes/Game.unity       the game: level, player, UI, cameras, lights (everything is in the scene)
-Assets/Scenes/Game/            baked NavMesh for the Station
+Assets/Scenes/Game/            baked NavMesh, lightmaps, light probes and reflection probes
+Assets/Art/                    models, textures, materials and shaders (see "Art pipeline")
+Assets/Editor/                 the tools that import the art and dress the scene, prefabs and UI
+ArtSource/                     Blender / Python scripts that generate the art
 Assets/Prefabs/                Player, enemies, portal, pickups, door, switch, barrel, projectile/FX
-Assets/Materials/Greybox/      one material per greybox colour (copies of M_Greybox, URP/Lit)
+Assets/Materials/Greybox/      the original greybox materials (still on the hidden greybox meshes)
 Assets/Audio/Sfx/              synthesized sound effects and the two music loops (WAV)
+Assets/Audio/Ambience/         looping room sounds, placed by the Dress Level tool
 Assets/Settings/               URP pipeline asset + renderer, post-processing profile (bloom, tonemapping, vignette, colour grading)
 Assets/Input/GameControls      input actions (Gameplay map) - rebind keys here
 Assets/Scripts/Core            game flow, settings, input access, audio, spawnable-prefab list, FX
@@ -90,19 +94,42 @@ Assets/Scripts/UI              HUD, menus, menu camera fly-through
 - **PostProcessVolume**: global volume using `Settings/PostProcessProfile` (bloom makes the glow strips read).
 - **MenuCamera**, **HUD**, **Menus** (buttons call `Menus.On...` methods) and **EventSystem**.
 
-After moving level geometry, select **Station** and press **Bake** on its `NavMeshSurface`.
+After moving level geometry, select **Station** and press **Bake** on its `NavMeshSurface`, then run **Station > Rebuild Everything** so the art and lighting follow it.
 
-### Swapping in real assets
-- Replace the greybox look by editing the materials in `Assets/Materials/Greybox`, or swap meshes on the scene objects and prefabs.
-- The melee alien prefab (`Prefabs/Enemies/MeleeAlien`) uses the Mixamo model and `MeleeEnemy` animator controller; the gun alien and boss are primitives.
 - Sounds are assigned on the `Sfx` component of the **Game** object; the rifle uses `Audio/GunFireSound.wav`.
-- Lights are ordinary point lights inside each room. The Web uses at most 8 lights per object, so keep rooms to a handful of lights each.
+- The Web uses at most 8 lights per object, so keep rooms to a handful of real-time lights each. Room lighting is baked.
+
+## Art pipeline
+The greybox objects keep their colliders, positions and components, but their renderers are off. Each room has an `Art` child holding what you see. The tools in the **Station** menu rebuild it, and every one is safe to run again:
+
+| Menu item | What it does |
+| --- | --- |
+| Dress Prefabs | puts the models, materials and effects on the player's guns, aliens, doors, switches, pickups, portals and projectiles |
+| Dress Level | rebuilds every room's `Art` child, its ambient effects and sounds (steam, embers, reactor hum) and the per-room culling. Bake the lighting afterwards: rebuilt pieces lose their lightmaps |
+| Bake Lighting | places the lamps and probes and bakes the lightmaps (about two minutes) |
+| Skin UI | restyles the HUD, menus and door signs |
+| Rebuild Everything | all of the above, in order |
+
+These tools overwrite what they generate, so hand edits inside an `Art` child are lost on the next Dress Level. Put your own props somewhere else in the room.
+
+To change the art itself (needs Blender 5, and Python 3 with numpy and Pillow):
+- **Models:** edit `ArtSource/blender/*.py`, then run `ArtSource/build.sh` (or `ArtSource/build.sh Crate` for matching models only, or `ArtSource/build.sh creatures` for the aliens). Unity re-imports the FBX files by itself.
+- **Textures, sky and UI sprites:** `python3 ArtSource/make_textures.py`
+- **Room ambience** (reactor hum, lava, vents, electrical buzz): `python3 ArtSource/make_audio.py`. Volumes and ranges are in `StationAmbience.cs`.
+- **Display font:** `python3 ArtSource/make_font.py`, then delete `Assets/UI/Fonts/StationDisplay SDF.asset` and run **Station > Skin UI**.
+- **Lightmap size:** a fresh bake writes about 90 MB of lightmaps. `ArtSource/blender/compress_lightmaps.py` cleans up speckles and shrinks them to about 16 MB. After a bake, before committing, run `blender -b -P ArtSource/blender/compress_lightmaps.py -- Assets/Scenes/Game`.
+
+Room colours are a palette per room (`StationDresser.cs`), and all station surfaces share one shader, `Station/Surface`, which picks its colour from the palette. To replace an alien or a gun with your own model, swap it on the prefab as usual and stop running Dress Prefabs.
+
+`RoomCuller` on the **Station** turns off the art of rooms you can't see, to keep draw calls down.
 
 ## Credits
 Code is made purely by me with some inspiration from Tutorials / ChatGPT / Googling solutions to problems.
 
 ### Tools Used
 - Unity 6 LTS (originally Unity 2023.1)
+- Blender (models, rigs and animation, driven by the scripts in `ArtSource/`)
+- Claude Code (art scripts, scene dressing, lighting, effects and UI skin)
 - JetBrains Rider
 - VS Code
 - Google Docs (Game Design Document)
@@ -110,7 +137,8 @@ Code is made purely by me with some inspiration from Tutorials / ChatGPT / Googl
 
 ### Assets
 - Courier Prime Font [^1]
-- Mixamo (melee alien animations) [^2]
+- Station Display font, station models, aliens, weapons and textures: original, made for this game
+- Mixamo animations [^2] are still in `Assets/Animations/Enemies/Melee`, but the game no longer uses them
 
 The original version used the Synty Sci-Fi Space Pack, Behavior Designer and PlayFab. None of these are needed any more. The old Synty-based scene is still in the git history (commit `fcfc32d`).
 

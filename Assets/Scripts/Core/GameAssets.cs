@@ -21,6 +21,10 @@ public class GameAssets : MonoBehaviour
     public Projectile projectile;
     public LineRenderer tracer;
     public Renderer burst;
+    [Tooltip("Particle hit spark, tinted per shot.")]
+    public FxParticles impact;
+    [Tooltip("Particle fireball, authored for a 1 m radius.")]
+    public FxParticles explosion;
     [Tooltip("Small cube used for gibs and explosion debris.")]
     public Renderer debris;
 

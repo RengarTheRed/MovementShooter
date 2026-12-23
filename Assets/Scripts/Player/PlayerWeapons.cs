@@ -63,6 +63,9 @@ public class PlayerWeapons : MonoBehaviour
     public float InfiniteAmmoTime => _infiniteTime;
     public bool IsThrown => _thrown != null;
     public bool Zoomed { get; private set; }
+    /// <summary>The gun is fully raised: the HUD shows the scope and the view model is hidden.</summary>
+    public bool Scoped => Zoomed && _zoomTime > 0.11f;
+    private float _zoomTime;
 
     private float _cooldown;
     private float _lastFire = -10f;
@@ -214,6 +217,8 @@ public class PlayerWeapons : MonoBehaviour
         var model = models[Current];
         var copy = Instantiate(model, model.transform.position, model.transform.rotation);
         copy.transform.localScale = Vector3.one * 1.6f;
+        var hands = copy.transform.Find("Hands"); // only the gun leaves
+        if (hands) hands.gameObject.SetActive(false);
         model.SetActive(false);
         _thrown = copy.AddComponent<ThrownGun>();
         Transform cam = player.Camera.transform;
@@ -283,6 +288,8 @@ public class PlayerWeapons : MonoBehaviour
         viewRoot.localPosition = Vector3.Lerp(viewRoot.localPosition, target, 20f * dt);
         viewRoot.localRotation = Quaternion.Euler(-_kick * 4f + _sway.y * 1.5f, -_sway.x * 1.5f,
             m.CameraRoll * -0.5f + _sway.x * 2f + (m.Sliding ? 8f : 0f));
+        _zoomTime = Zoomed ? _zoomTime + dt : 0f;
+        viewRoot.localScale = Scoped ? Vector3.zero : Vector3.one; // looking through the scope, not at it
         if (_viewVisible && viewRoot.gameObject.activeSelf == false) viewRoot.gameObject.SetActive(true);
     }
 }

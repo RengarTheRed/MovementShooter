@@ -16,6 +16,8 @@ public abstract class Enemy : MonoBehaviour, IDamageable
     public Transform body;
     [Tooltip("Optional: drives the Moving / Running / Attack / Death parameters.")]
     public Animator animator;
+    [Tooltip("Speed (m/s) at which the walk and run clips match the ground.")]
+    public float walkClipSpeed = 1.6f, runClipSpeed = 5f;
     [Tooltip("Renderers that flash white when hit.")]
     public Renderer[] flashRenderers;
     [Tooltip("Colour of the chunks it bursts into.")]
@@ -160,7 +162,9 @@ public abstract class Enemy : MonoBehaviour, IDamageable
     {
         if (Animator == null) return;
         Animator.SetBool("Moving", moving);
-        Animator.SetBool("Running", moving && Agent.speed > 4f);
+        bool running = Agent.speed > 4f;
+        Animator.SetBool("Running", moving && running);
+        Animator.SetFloat("Pace", Mathf.Clamp(Agent.velocity.magnitude / (running ? runClipSpeed : walkClipSpeed), 0.5f, 2f));
     }
 
     // ---- helpers ------------------------------------------------------------------------
